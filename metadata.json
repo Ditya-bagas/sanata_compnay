@@ -1,0 +1,6 @@
+{
+  "name": "Builder Passport",
+  "description": "An interactive 2026 year-in-review passport book on a tactile cutting mat with realistic 3D page flips, fold-out activity wall, foil seals, ink stamps, and live customization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
