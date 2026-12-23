@@ -113,7 +113,10 @@ export const DotMatrixRibbon: React.FC<{
  * Bespoke dot-matrix Medical Cross with ECG heartbeat pulse for PT Sanata System
  * replacing the original reference gift box illustration.
  */
-export const DotMatrixMedicalCross: React.FC<{ className?: string }> = ({ className = '' }) => {
+export const DotMatrixMedicalCross: React.FC<{
+  className?: string;
+  surface?: 'light' | 'sticky';
+}> = ({ className = '', surface = 'light' }) => {
   const dots = useMemo(() => {
     const cols = 19;
     const rows = 17;
@@ -192,6 +195,8 @@ export const DotMatrixMedicalCross: React.FC<{ className?: string }> = ({ classN
     return items;
   }, []);
 
+  const isSticky = surface === 'sticky';
+
   return (
     <svg
       viewBox="0 0 190 170"
@@ -209,19 +214,21 @@ export const DotMatrixMedicalCross: React.FC<{ className?: string }> = ({ classN
               width={4.6}
               height={4.6}
               rx={0.6}
-              fill="#f8fafc"
-              opacity={0.5}
+              fill={isSticky ? '#fef5b5' : '#f8fafc'}
+              opacity={0.55}
             />
           );
         }
         const size = d.kind === 'pulse' ? 6.2 : d.kind === 'cross' ? 5.4 : 4.2;
         const fill =
           d.kind === 'pulse'
-            ? '#029ee6'
+            ? '#0284c7'
             : d.kind === 'cross'
               ? '#1b3560'
-              : '#bfd4eb';
-        const opacity = d.kind === 'pulse' ? 1 : d.kind === 'cross' ? 0.94 : 0.4;
+              : isSticky
+                ? '#d6be58'
+                : '#bfd4eb';
+        const opacity = d.kind === 'pulse' ? 1 : d.kind === 'cross' ? 0.96 : isSticky ? 0.34 : 0.4;
 
         return (
           <rect

@@ -204,9 +204,11 @@ export const MobilePassportBook: React.FC<MobilePassportBookProps> = ({
   };
 
   return (
-    <div className="relative flex w-full flex-1 items-center justify-center px-4 pb-20 pt-16">
+    <div className="relative flex w-full items-center justify-center">
       <div
-        className="relative h-[min(71dvh,560px)] w-[min(92vw,410px)]"
+        className={`relative w-[min(97vw,470px)] transition-[height] duration-500 ease-out ${
+          pageIndex === 0 ? 'h-[min(60dvh,490px)]' : 'h-[min(80dvh,690px)]'
+        }`}
         style={{ perspective: '1600px' }}
       >
         {/* Subtle stacked deck layers behind active page for tactile book thickness */}

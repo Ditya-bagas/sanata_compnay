@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { CuttingMat, LeafShadowOverlay } from './components/CuttingMat';
+import { DeskHotspots, type DeskObjectId } from './components/DeskHotspots';
 import {
   MOBILE_PAGES,
   MobilePassportBook,
@@ -62,6 +63,7 @@ export default function App() {
   const [modalMode, setModalMode] = useState<'contact' | 'share' | null>(null);
   const [aboutOpen, setAboutOpen] = useState<boolean>(false);
   const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [hoveredDeskItem, setHoveredDeskItem] = useState<DeskObjectId | null>(null);
 
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -69,9 +71,23 @@ export default function App() {
   const wheelLockUntil = useRef<number>(0);
   const wheelAccum = useRef<number>(0);
   const wheelResetTimer = useRef<number | null>(null);
+  const pendingSpreadTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingSpreadTimer.current !== null) {
+        window.clearTimeout(pendingSpreadTimer.current);
+      }
+    };
+  }, []);
 
   const hasModalOpen = Boolean(
-    showIntro || activeProduct || activeArticle || activeTeam || modalMode || aboutOpen
+    showIntro ||
+      activeProduct ||
+      activeArticle ||
+      activeTeam ||
+      modalMode ||
+      aboutOpen
   );
 
   // Detect viewport size to seamlessly switch between single-page mobile book and 2-page 3D spread desktop book
@@ -86,6 +102,30 @@ export default function App() {
   const changeSpread = useCallback(
     (next: number) => {
       const clamped = Math.max(0, Math.min(TOTAL_SPREADS, next));
+      if (clamped === spreadIndex && pendingSpreadTimer.current === null) return;
+
+      if (pendingSpreadTimer.current !== null) {
+        window.clearTimeout(pendingSpreadTimer.current);
+        pendingSpreadTimer.current = null;
+      }
+
+      // If the 30 KLIEN gatefold flap is open, close it cleanly FIRST before turning the page
+      if (spreadIndex === 2 && wallOpen && clamped !== 2) {
+        if (soundEnabled) {
+          playFlapToggle();
+        }
+        setWallOpen(false);
+        wheelLockUntil.current = Date.now() + 1400;
+        pendingSpreadTimer.current = window.setTimeout(() => {
+          pendingSpreadTimer.current = null;
+          if (soundEnabled) {
+            playPageFlip(clamped > 2 ? 'next' : 'prev');
+          }
+          setSpreadIndex(clamped);
+        }, 760);
+        return;
+      }
+
       if (clamped === spreadIndex) return;
       if (soundEnabled) {
         playPageFlip(clamped > spreadIndex ? 'next' : 'prev');
@@ -95,7 +135,7 @@ export default function App() {
       }
       setSpreadIndex(clamped);
     },
-    [soundEnabled, spreadIndex]
+    [soundEnabled, spreadIndex, wallOpen]
   );
 
   const changeMobilePage = useCallback(
@@ -167,7 +207,8 @@ export default function App() {
       if (Math.abs(wheelAccum.current) >= threshold) {
         const direction = wheelAccum.current > 0 ? 1 : -1;
         wheelAccum.current = 0;
-        wheelLockUntil.current = now + (isMobile ? 420 : 720);
+        const closingFlapFirst = !isMobile && spreadIndex === 2 && wallOpen;
+        wheelLockUntil.current = now + (closingFlapFirst ? 1550 : isMobile ? 420 : 720);
         stepPage(direction);
       }
     };
@@ -179,7 +220,7 @@ export default function App() {
         window.clearTimeout(wheelResetTimer.current);
       }
     };
-  }, [hasModalOpen, isMobile, stepPage]);
+  }, [hasModalOpen, isMobile, spreadIndex, stepPage, wallOpen]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -259,7 +300,7 @@ export default function App() {
       <CuttingMat studioLabel={SANATA_META.company.toUpperCase()} />
 
       {/* Minimal top bar */}
-      <header className="fixed inset-x-3 top-3 z-40 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-5">
+      <header className="fixed inset-x-3 top-2.5 z-40 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-2.5">
         <button
           type="button"
           onClick={() => (isMobile ? changeMobilePage(0) : changeSpread(0))}
@@ -270,6 +311,7 @@ export default function App() {
         </button>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+
           <button
             type="button"
             onClick={() => setSoundEnabled((prev) => !prev)}
@@ -333,7 +375,28 @@ export default function App() {
 
       {/* Book Stage: Single-page crisp reader on mobile (< md), 2-page 3D spread on desktop (>= md) */}
       {isMobile ? (
-        <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center">
+        <div className="relative z-10 flex w-full flex-1 flex-col items-center justify-center gap-2.5 px-2.5 pt-13 pb-15">
+          {/* Mobile welcome text shown on closed cover; fades smoothly out when viewing the book */}
+          <div
+            aria-hidden={mobilePage !== 0}
+            className={`w-full max-w-[390px] overflow-hidden transition-all duration-700 ease-out ${
+              mobilePage === 0
+                ? 'max-h-[220px] translate-y-0 opacity-100'
+                : 'pointer-events-none max-h-0 -translate-y-2 opacity-0'
+            }`}
+          >
+            <div className="rounded-[10px] border border-white/15 bg-[#0f1d33]/65 px-4 py-3 text-white shadow-[0_12px_28px_rgba(8,14,26,0.34)] backdrop-blur-[4px]">
+              <h2 className="font-serif text-[19px] font-semibold leading-[1.1] text-white">
+                Information <span className="text-[#f9dc6d]">System Solution</span>
+              </h2>
+              <p className="mt-1.5 font-serif text-[11px] leading-relaxed text-white/90">
+                Temukan solusi yang dirancang khusus untuk kebutuhan rumah sakit Anda. Dari
+                pengelolaan data pasien hingga operasional harian, sistem kami hadir untuk
+                memudahkan segalanya.
+              </p>
+            </div>
+          </div>
+
           <MobilePassportBook
             pageIndex={mobilePage}
             onChangePage={changeMobilePage}
@@ -353,27 +416,75 @@ export default function App() {
           />
         </div>
       ) : (
-        <div className="relative z-10 flex w-full flex-1 items-center justify-center">
-          <PassportBook
-            spreadIndex={spreadIndex}
-            wallOpen={wallOpen}
-            setWallOpen={setWallOpen}
-            onChangeSpread={changeSpread}
-            onSoundStamp={handleSoundStamp}
-            onSoundFlap={handleSoundFlap}
-            onSelectProduct={setActiveProduct}
-            onSelectArticle={setActiveArticle}
-            onSelectTeam={(member) => {
-              if (soundEnabled) playPageFlip('next');
-              setActiveTeam(member);
-            }}
-            onOpenContact={() => setModalMode('contact')}
-            onOpenAbout={() => {
-              if (soundEnabled) playPageFlip('next');
-              setAboutOpen(true);
-            }}
+        <>
+          {/* Stationary hero card decoupled from the 3D book tilt animation; fades out smoothly when hovering desk items or opening the book */}
+          <div
+            aria-hidden={spreadIndex !== 0 || hoveredDeskItem !== null}
+            className={`fixed left-[18%] top-[60%] z-[26] w-[min(365px,29.5vw)] -translate-y-1/2 transition-opacity duration-700 ease-out ${
+              spreadIndex === 0 && hoveredDeskItem === null
+                ? 'pointer-events-auto opacity-100'
+                : 'pointer-events-none opacity-0'
+            }`}
+          >
+            <div className="rounded-[12px] border border-white/15 bg-[#0f1d33]/66 p-6 text-white shadow-[0_18px_40px_rgba(8,14,26,0.34)] backdrop-blur-[5px]">
+              <div className="flex items-center gap-2 font-mono text-[9.5px] font-medium tracking-[0.16em] text-[#f4c842]">
+                <span className="h-px w-6 bg-[#f4c842]/80" aria-hidden="true" />
+                <span>PT SANATA SYSTEM</span>
+              </div>
+              <h2 className="mt-2.5 font-serif text-[clamp(1.75rem,2.75vw,2.55rem)] font-semibold leading-[1.05] tracking-[-0.02em] text-white">
+                Information
+                <br />
+                <span className="text-[#f9dc6d]">System Solution</span>
+              </h2>
+              <p className="mt-3 font-serif text-[clamp(0.84rem,1.05vw,0.96rem)] leading-relaxed text-white/90">
+                Temukan solusi yang dirancang khusus untuk kebutuhan rumah sakit Anda. Dari
+                pengelolaan data pasien hingga operasional harian, sistem kami hadir untuk memudahkan
+                segalanya.
+              </p>
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => changeSpread(1)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#f4c842] px-4 py-2 font-mono text-[10.5px] font-semibold tracking-[0.08em] text-[#132645] shadow-[0_6px_16px_rgba(8,14,26,0.28)] transition-all hover:bg-[#fae078] hover:translate-x-0.5"
+                >
+                  <span>Buka Buku</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <p className="mt-3.5 border-t border-white/12 pt-2.5 font-mono text-[8.5px] tracking-[0.06em] text-white/65">
+                Arahkan kursor ke kacamata, stetoskop, atau tanaman.
+              </p>
+            </div>
+          </div>
+
+          <DeskHotspots
+            active={spreadIndex === 0 && !hasModalOpen}
+            hoveredItem={hoveredDeskItem}
+            onHoverChange={setHoveredDeskItem}
           />
-        </div>
+
+          <div className="pointer-events-none relative z-20 flex w-full flex-1 items-center justify-center">
+            <PassportBook
+              spreadIndex={spreadIndex}
+              wallOpen={wallOpen}
+              setWallOpen={setWallOpen}
+              onChangeSpread={changeSpread}
+              onSoundStamp={handleSoundStamp}
+              onSoundFlap={handleSoundFlap}
+              onSelectProduct={setActiveProduct}
+              onSelectArticle={setActiveArticle}
+              onSelectTeam={(member) => {
+                if (soundEnabled) playPageFlip('next');
+                setActiveTeam(member);
+              }}
+              onOpenContact={() => setModalMode('contact')}
+              onOpenAbout={() => {
+                if (soundEnabled) playPageFlip('next');
+                setAboutOpen(true);
+              }}
+            />
+          </div>
+        </>
       )}
 
       {/* Mobile bottom stepper controls (large touch targets, zero overlap with page content) */}
@@ -388,14 +499,25 @@ export default function App() {
           <ChevronLeft className="h-5 w-5" />
         </button>
 
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#161f18]/75 px-4 py-2 text-white backdrop-blur-sm">
-          <span className="truncate font-mono text-[10.5px] font-medium tracking-[0.06em]">
-            {currentMobileMeta.label}
-          </span>
-          <span className="text-white/40">·</span>
-          <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[#f5cf58] tabular">
-            {mobilePage + 1}/{TOTAL_MOBILE_PAGES + 1}
-          </span>
+        <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-full bg-[#161f18]/75 px-4 py-2 text-white backdrop-blur-sm">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-mono text-[10.5px] font-medium tracking-[0.06em]">
+              {currentMobileMeta.label}
+            </span>
+            <span className="text-white/40">·</span>
+            <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[#f5cf58] tabular">
+              {mobilePage + 1}/{TOTAL_MOBILE_PAGES + 1}
+            </span>
+          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-[2px] bg-white/15"
+          >
+            <div
+              className="h-full bg-[#f4c842] transition-transform duration-300 ease-out origin-left"
+              style={{ transform: `scaleX(${(mobilePage + 1) / (TOTAL_MOBILE_PAGES + 1)})` }}
+            />
+          </div>
         </div>
 
         <button
@@ -412,26 +534,34 @@ export default function App() {
       {/* Desktop bottom chapter navigation bar */}
       <nav
         aria-label="Daftar halaman Sanata System"
-        className="fixed bottom-5 left-1/2 z-40 hidden max-w-[92vw] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full bg-[#161f18]/55 px-2.5 py-1.5 backdrop-blur-[4px] md:flex"
+        className="fixed bottom-2.5 left-1/2 z-40 hidden max-w-[92vw] -translate-x-1/2 flex-col overflow-hidden rounded-full bg-[#161f18]/60 backdrop-blur-[4px] md:flex"
       >
-        {NAV_CHAPTERS.map((item) => {
-          const active = item.spread === spreadIndex;
-          return (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => changeSpread(item.spread)}
-              aria-current={active ? 'page' : undefined}
-              className={`rounded-full px-2.5 py-1 font-mono text-[10px] transition-all whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-white font-semibold text-[#18211b]'
-                  : 'text-white/75 hover:bg-white/15 hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+        <div className="flex items-center gap-1 overflow-x-auto px-2.5 py-1.5">
+          {NAV_CHAPTERS.map((item) => {
+            const active = item.spread === spreadIndex;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => changeSpread(item.spread)}
+                aria-current={active ? 'page' : undefined}
+                className={`rounded-full px-2.5 py-1 font-mono text-[10px] transition-all whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-white font-semibold text-[#18211b]'
+                    : 'text-white/75 hover:bg-white/15 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <div aria-hidden="true" className="h-[2px] w-full bg-white/12">
+          <div
+            className="h-full origin-left bg-[#f4c842] transition-transform duration-500 ease-out"
+            style={{ transform: `scaleX(${Math.max(0.06, spreadIndex / TOTAL_SPREADS)})` }}
+          />
+        </div>
       </nav>
 
       {/* Subtle swaying dappled leaf shadows */}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { type BlogArticle, type ProductItem, type TeamMember } from '../data/sanata';
 import {
   SanataFrontCover,
@@ -13,7 +13,6 @@ import {
 } from './pages/SanataEarlySpreads';
 import {
   SanataBackCover,
-  SanataNextCard,
   SanataSpread5Left,
   SanataSpread5Right,
   SanataSpread6Left,
@@ -62,14 +61,32 @@ export const PassportBook: React.FC<PassportBookProps> = ({
 
   const tiltRef = useRef<HTMLDivElement | null>(null);
   const bookRef = useRef<HTMLDivElement | null>(null);
-  const isClosedFrontRef = useRef(isClosedFront);
+  const [bookScale, setBookScale] = useState<number>(1);
 
+  // Dynamically scale the 920x648 editorial book up to fit the screen clearly
+  // so every heading, body paragraph, photo, and stamp scales harmoniously.
   useEffect(() => {
-    isClosedFrontRef.current = isClosedFront;
-  }, [isClosedFront]);
+    const computeScale = () => {
+      const baseW = 920;
+      const baseH = baseW / 1.42;
+      const availW = Math.max(320, window.innerWidth - 92);
+      const availH = Math.max(260, window.innerHeight - 94);
+      const next = Math.min(availW / baseW, availH / baseH, 1.34);
+      setBookScale(Math.max(0.6, Number(next.toFixed(3))));
+    };
+    computeScale();
+    window.addEventListener('resize', computeScale);
+    return () => window.removeEventListener('resize', computeScale);
+  }, []);
 
-  // Lively, crisp cursor-proximity 3D tilt, lift, and zoom (zero React re-renders, no CSS transition clash)
+  // Cursor-proximity 3D tilt, lift, and zoom ONLY when the front cover is closed.
+  // While the book is open, keep it completely still for comfortable reading.
   useEffect(() => {
+    const tiltEl = tiltRef.current;
+    if (!isClosedFront) {
+      if (tiltEl) tiltEl.style.transform = '';
+      return;
+    }
     if (typeof window === 'undefined') return;
     if (!window.matchMedia('(pointer: fine)').matches) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -112,8 +129,8 @@ export const PassportBook: React.FC<PassportBookProps> = ({
       if (!bookEl) return;
       const rect = bookEl.getBoundingClientRect();
       // When closed on the front cover, the visual cover occupies the right half of book-3d
-      const visualLeft = isClosedFrontRef.current ? rect.left + rect.width * 0.5 : rect.left;
-      const visualWidth = isClosedFrontRef.current ? rect.width * 0.5 : rect.width;
+      const visualLeft = rect.left + rect.width * 0.5;
+      const visualWidth = rect.width * 0.5;
       const cx = visualLeft + visualWidth * 0.5;
       const cy = rect.top + rect.height * 0.5;
 
@@ -131,14 +148,10 @@ export const PassportBook: React.FC<PassportBookProps> = ({
         const clampedX = Math.max(-1, Math.min(1, dx));
         const clampedY = Math.max(-1, Math.min(1, dy));
 
-        const closed = isClosedFrontRef.current;
-        const maxTiltY = closed ? 10.5 : 5.8;
-        const maxTiltX = closed ? 7.2 : 4.0;
-
-        target.ry = clampedX * maxTiltY * proximity;
-        target.rx = -clampedY * maxTiltX * proximity;
-        target.ty = (closed ? -14 : -9) * proximity;
-        target.sc = 1 + (closed ? 0.042 : 0.025) * proximity;
+        target.ry = clampedX * 10.5 * proximity;
+        target.rx = -clampedY * 7.2 * proximity;
+        target.ty = -14 * proximity;
+        target.sc = 1 + 0.042 * proximity;
       }
       schedule();
     };
@@ -157,14 +170,23 @@ export const PassportBook: React.FC<PassportBookProps> = ({
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseleave', onMouseLeave);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (tiltEl) tiltEl.style.transform = '';
     };
-  }, []);
+  }, [isClosedFront]);
+
+  const isGatefoldOpen = spreadIndex === 2 && wallOpen;
+  // When the 3-panel 30-client gatefold unfolds, keep all 3 panels centered inside the viewport.
+  const activeScale = isGatefoldOpen
+    ? Number((bookScale * 0.76).toFixed(3))
+    : bookScale;
 
   const bookShiftX = isClosedFront
-    ? '-25%'
-    : spreadIndex === 2 && wallOpen
-      ? '-13%'
-      : '0%';
+    ? '0%'
+    : isClosedBack
+      ? `${(25 * activeScale).toFixed(2)}%`
+      : isGatefoldOpen
+        ? `${(-24 * activeScale).toFixed(2)}%`
+        : '0%';
 
   const leaves: LeafDef[] = [
     {
@@ -212,24 +234,28 @@ export const PassportBook: React.FC<PassportBookProps> = ({
     {
       id: 7,
       front: <SanataSpread7Right onSoundStamp={onSoundStamp} />,
-      back: <SanataBackCover onFlipBack={() => onChangeSpread(7)} />,
+      back: (
+        <SanataBackCover
+          onFlipBack={() => onChangeSpread(7)}
+          onOpenContact={onOpenContact}
+          onRestart={() => onChangeSpread(0)}
+        />
+      ),
     },
   ];
 
-  const showTabs = spreadIndex < TOTAL_SPREADS;
-
   return (
-    <div className="book-stage relative flex w-full items-center justify-center px-6 py-4 sm:px-14">
+    <div className="book-stage pointer-events-none relative flex w-full items-center justify-center px-3 py-1 sm:px-6">
       <div
         ref={tiltRef}
-        className="flex w-full items-center justify-center will-change-transform"
+        className="pointer-events-none flex w-full items-center justify-center will-change-transform"
         style={{ transformStyle: 'preserve-3d' }}
       >
       <div
         ref={bookRef}
-        className="book-3d relative aspect-[1.42/1] w-[min(92vw,920px,calc(78vh*1.42))]"
+        className="book-3d pointer-events-none relative aspect-[1.42/1] w-[920px] shrink-0"
         style={{
-          transform: `translateX(${bookShiftX}) scale(${spreadIndex === 2 && wallOpen ? 0.87 : 1})`,
+          transform: `translateX(${bookShiftX}) scale(${activeScale})`,
         }}
       >
         {/* Hardcover backing shadow beneath the open book — fades in softly after cover opens */}
@@ -241,20 +267,6 @@ export const PassportBook: React.FC<PassportBookProps> = ({
           }`}
         />
 
-        {/* Peeking tabs for tactile physical book feel */}
-        <button
-          type="button"
-          onClick={() => onChangeSpread(5)}
-          title="Buka halaman Tim Kami"
-          className={`absolute left-[56%] top-[-4.6%] z-0 -rotate-[2deg] rounded-t-[5px] border border-[#1b3560]/15 bg-[#f4c842] px-3 py-1 font-serif text-[8px] font-medium italic text-[#132645] shadow-[0_-2px_6px_rgba(14,20,14,0.18)] transition-all hover:-translate-y-1 sm:text-[9px] ${
-            showTabs && !isClosedFront
-              ? 'opacity-100 duration-300 delay-300'
-              : 'pointer-events-none opacity-0 duration-150 delay-0'
-          }`}
-        >
-          Greetings from Bali
-        </button>
-
         {/* Peeking Sanata tag sticker corner tucked behind closed front cover */}
         <button
           type="button"
@@ -262,7 +274,7 @@ export const PassportBook: React.FC<PassportBookProps> = ({
           aria-label="Buka profil perusahaan"
           className={`absolute bottom-[6%] right-[-3.2%] z-0 h-[22%] w-[10%] rotate-[7deg] rounded-[7px] border-[3px] border-white bg-[#1b3560] shadow-[0_10px_22px_rgba(12,18,14,0.34)] transition-all hover:translate-x-1 overflow-hidden ${
             isClosedFront
-              ? 'opacity-100 duration-300 delay-300'
+              ? 'pointer-events-auto opacity-100 duration-300 delay-300'
               : 'pointer-events-none opacity-0 duration-150 delay-0'
           }`}
         >
@@ -271,20 +283,6 @@ export const PassportBook: React.FC<PassportBookProps> = ({
             className="absolute inset-x-0 top-0 h-[28%] bg-[#029ee6]"
           />
         </button>
-
-        {/* Standalone cream card next to the closed back cover */}
-        <div
-          className={`absolute inset-y-0 left-[52.5%] right-[-2.5%] z-0 transition-all duration-700 ${
-            isClosedBack
-              ? 'pointer-events-auto translate-x-0 scale-100 opacity-100'
-              : 'pointer-events-none translate-x-6 scale-[0.96] opacity-0'
-          }`}
-        >
-          <SanataNextCard
-            onOpenContact={onOpenContact}
-            onRestart={() => onChangeSpread(0)}
-          />
-        </div>
 
         {/* Stacked paper edges — fade in ONLY after the turning cover lands so they never float in mid-air */}
         <div
@@ -313,9 +311,10 @@ export const PassportBook: React.FC<PassportBookProps> = ({
         {/* 8 Double-Sided Turning Leaves anchored at spine (left: 50%) */}
         {leaves.map((leaf, idx) => {
           const isFlipped = spreadIndex > idx;
-          const zIndex = isFlipped ? 2 + idx : 24 - idx;
           const isTopRight = !isFlipped && idx === spreadIndex;
           const isTopLeft = isFlipped && idx === spreadIndex - 1;
+          const isBackCoverTop = isClosedBack && idx === leaves.length - 1;
+          const zIndex = isBackCoverTop ? 32 : isFlipped ? 2 + idx : 24 - idx;
 
           return (
             <div
@@ -334,6 +333,7 @@ export const PassportBook: React.FC<PassportBookProps> = ({
                     onChangeSpread(idx + 1);
                   }
                 }}
+                style={{ pointerEvents: isTopRight && !isFlipped ? 'auto' : 'none' }}
                 className="book-face absolute inset-0 cursor-pointer"
               >
                 {leaf.front}
@@ -355,6 +355,10 @@ export const PassportBook: React.FC<PassportBookProps> = ({
                     onChangeSpread(idx);
                   }
                 }}
+                style={{
+                  transform: 'rotateY(180deg) translateZ(1px)',
+                  pointerEvents: isTopLeft && isFlipped ? 'auto' : 'none',
+                }}
                 className="book-face book-face-back absolute inset-0 cursor-pointer"
               >
                 {leaf.back}
@@ -372,7 +376,7 @@ export const PassportBook: React.FC<PassportBookProps> = ({
           );
         })}
 
-        {/* Central sewn spine seam shadow */}
+        {/* Central sewn spine seam shadow (matte) */}
         <div
           className={`pointer-events-none absolute inset-y-0 left-1/2 z-30 w-[3px] -translate-x-1/2 transition-opacity ${
             isClosedFront || isClosedBack
@@ -381,7 +385,7 @@ export const PassportBook: React.FC<PassportBookProps> = ({
           }`}
           style={{
             background:
-              'linear-gradient(90deg, rgba(16,14,12,0.28) 0%, rgba(255,255,255,0.16) 50%, rgba(16,14,12,0.28) 100%)',
+              'linear-gradient(90deg, rgba(16,14,12,0.28) 0%, rgba(16,14,12,0.12) 50%, rgba(16,14,12,0.28) 100%)',
           }}
         />
       </div>

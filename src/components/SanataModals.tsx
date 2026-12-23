@@ -234,23 +234,23 @@ export const ContactShareModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c1a33]/55 p-4 backdrop-blur-[3px]">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-label={mode === 'contact' ? 'Kontak PT Sanata System' : 'Bagikan Profil'}
-        className="paper-grain relative z-10 w-full max-w-[420px] overflow-hidden rounded-[12px] bg-[#f2efe7] text-[#1c1a18] shadow-[0_28px_60px_rgba(12,18,14,0.48)]"
+        className="relative z-10 w-full max-w-[420px] overflow-hidden rounded-[12px] bg-[#f8fafc] text-[#132645] shadow-[0_28px_60px_rgba(8,14,26,0.48)]"
       >
         <div
-          className="leather-texture flex items-center justify-between px-6 py-5 text-white"
-          style={{ background: 'linear-gradient(142deg, #4b5bb6 0%, #374598 100%)' }}
+          className="relative flex items-center justify-between px-6 py-5 text-white"
+          style={{ background: 'linear-gradient(142deg, #244780 0%, #1b3560 55%, #132645 100%)' }}
         >
           <div className="flex items-center gap-3">
             <div className="rounded-[6px] bg-white px-2.5 py-1 shadow-sm">
               <SanataLogo className="h-6" />
             </div>
             <div>
-              <p className="font-mono text-[8px] tracking-[0.14em] text-white/75">
+              <p className="font-mono text-[8px] tracking-[0.14em] text-[#f4c842]">
                 {SANATA_META.shortName}
               </p>
               <h2 className="font-display text-[22px] font-black uppercase leading-none">
@@ -270,40 +270,40 @@ export const ContactShareModal: React.FC<{
 
         <div className="space-y-4 px-6 py-5">
           {mode === 'contact' ? (
-            <div className="space-y-3 font-serif text-[13px] text-[#2a2824]">
+            <div className="space-y-3 font-serif text-[13px] text-[#334155]">
               <div className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#4651c6]" />
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0284c7]" />
                 <span>{SANATA_META.address}</span>
               </div>
-              <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#1c1a18]/12 bg-white px-3 py-2">
-                <div className="flex items-center gap-2 font-mono text-[11.5px]">
-                  <Mail className="h-3.5 w-3.5 text-[#4651c6]" />
+              <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#1b3560]/12 bg-white px-3 py-2">
+                <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#132645]">
+                  <Mail className="h-3.5 w-3.5 text-[#0284c7]" />
                   <span>{SANATA_META.email}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleCopy(SANATA_META.email, 'email')}
-                  className="font-mono text-[10px] font-medium text-[#4651c6] hover:underline"
+                  className="font-mono text-[10px] font-semibold text-[#0284c7] hover:underline"
                 >
                   {copied === 'email' ? 'Disalin' : 'Salin'}
                 </button>
               </div>
-              <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#1c1a18]/12 bg-white px-3 py-2">
-                <div className="flex items-center gap-2 font-mono text-[11.5px] tabular">
-                  <Phone className="h-3.5 w-3.5 text-[#4651c6]" />
+              <div className="flex items-center justify-between gap-2 rounded-[6px] border border-[#1b3560]/12 bg-white px-3 py-2">
+                <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#132645] tabular">
+                  <Phone className="h-3.5 w-3.5 text-[#0284c7]" />
                   <span>{SANATA_META.phone}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleCopy(SANATA_META.phone, 'phone')}
-                  className="font-mono text-[10px] font-medium text-[#4651c6] hover:underline"
+                  className="font-mono text-[10px] font-semibold text-[#0284c7] hover:underline"
                 >
                   {copied === 'phone' ? 'Disalin' : 'Salin'}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="rounded-[6px] border border-[#1c1a18]/12 bg-white/85 p-3.5 font-mono text-[10.5px] leading-relaxed text-[#2c2925] whitespace-pre-line">
+            <div className="rounded-[6px] border border-[#1b3560]/12 bg-white p-3.5 font-mono text-[10.5px] leading-relaxed text-[#132645] whitespace-pre-line">
               {summary}
             </div>
           )}
@@ -312,11 +312,11 @@ export const ContactShareModal: React.FC<{
             <button
               type="button"
               onClick={() => handleCopy(summary, 'summary')}
-              className="flex items-center justify-center gap-2 rounded-[6px] bg-[#1c1a18] px-3.5 py-2.5 font-mono text-[11px] font-medium text-[#f5f2ea] hover:bg-[#312e2a]"
+              className="flex items-center justify-center gap-2 rounded-[6px] bg-[#1b3560] px-3.5 py-2.5 font-mono text-[11px] font-medium text-white hover:bg-[#132645]"
             >
               {copied === 'summary' ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#86bc92]" />
+                  <Check className="h-3.5 w-3.5 text-[#f4c842]" />
                   <span>Tersalin</span>
                 </>
               ) : (
@@ -329,11 +329,11 @@ export const ContactShareModal: React.FC<{
             <button
               type="button"
               onClick={() => handleCopy(window.location.href, 'link')}
-              className="flex items-center justify-center gap-2 rounded-[6px] border border-[#1c1a18]/18 bg-white px-3.5 py-2.5 font-mono text-[11px] font-medium text-[#1c1a18] hover:bg-[#ebe7dd]"
+              className="flex items-center justify-center gap-2 rounded-[6px] border border-[#1b3560]/18 bg-white px-3.5 py-2.5 font-mono text-[11px] font-medium text-[#132645] hover:bg-[#e0efff]"
             >
               {copied === 'link' ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#36643f]" />
+                  <Check className="h-3.5 w-3.5 text-[#0284c7]" />
                   <span>Link Disalin</span>
                 </>
               ) : (
